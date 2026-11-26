@@ -12,6 +12,7 @@ import wandb
 from mobilenetv2 import mobilenetv2
 from dataloader import get_cifar10
 from train import train_one_epoch, evaluate
+from checkpoint_storage import upload_checkpoint
 
 
 def parse_args():
@@ -45,6 +46,18 @@ def parse_args():
     parser.add_argument("--resume", type=str, default=None)
     parser.add_argument("--max-batches", type=int, default=None)
     parser.add_argument("--wandb", action="store_true")
+    parser.add_argument(
+        "--artifact-interval",
+        type=int,
+        default=5
+    )
+
+    parser.add_argument(
+        "--artifact-name",
+        type=str,
+        default="mobilenetv2-baseline-checkpoint"
+    )
+
     parser.add_argument(
         "--stop-after-epoch",
         type=int,
@@ -361,6 +374,25 @@ def main():
             if run:
                 run.log(metrics, step=epoch + 1)
 
+                periodic_upload = (
+                    args.artifact_interval > 0
+                    and (epoch + 1) % args.artifact_interval == 0
+                )
+
+                controlled_pause = (
+                    args.stop_after_epoch is not None
+                    and epoch + 1 >= args.stop_after_epoch
+                    and epoch + 1 < args.epochs
+                )
+
+                if periodic_upload or controlled_pause:
+                    upload_checkpoint(
+                        run,
+                        output_dir,
+                        epoch + 1,
+                        args.artifact_name
+                    )
+
             if (
                 args.stop_after_epoch is not None
                 and epoch + 1 >= args.stop_after_epoch
@@ -405,6 +437,14 @@ def main():
 
         if run:
             run.summary.update(final_metrics)
+
+            upload_checkpoint(
+                run,
+                output_dir,
+                args.epochs,
+                args.artifact_name,
+                final=True
+            )
 
     finally:
         if run:
