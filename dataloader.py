@@ -179,18 +179,110 @@ class CIFAR10Policy(object):
     def __repr__(self):
         return "AutoAugment CIFAR10 Policy"
     
-def get_cifar10(batchsize=128):
-    trans_t = transforms.Compose([transforms.RandomCrop(32, padding=4),
-                                  transforms.RandomHorizontalFlip(),
-                                  CIFAR10Policy(),
-                                  transforms.ToTensor(),
-                                  transforms.Normalize(mean=[n/255. for n in [129.3, 124.1, 112.4]], std=[n/255. for n in [68.2,  65.4,  70.4]]),
-                                  Cutout(n_holes=1,length=16)
-                                  ])
-    
-    trans = transforms.Compose([transforms.ToTensor(), transforms.Normalize(mean=[n/255. for n in [129.3, 124.1, 112.4]], std=[n/255. for n in [68.2,  65.4,  70.4]])])
-    train_data = torchvision.datasets.CIFAR10('/kaggle/input/datasets/niranjanguptakv/cs6886-assignment2-source/CS6886-Sys_for_dl-Assignment3-main/data', train=True, transform=trans_t, download=False)
-    test_data = torchvision.datasets.CIFAR10('/kaggle/input/datasets/niranjanguptakv/cs6886-assignment2-source/CS6886-Sys_for_dl-Assignment3-main/data', train=False, transform=trans, download=False) 
-    train_dataloader = DataLoader(train_data, batch_size=batchsize, shuffle=True, num_workers=2, pin_memory=False)
-    test_dataloader = DataLoader(test_data, batch_size=batchsize, shuffle=False, num_workers=2, pin_memory=False)
-    return train_dataloader, test_dataloader
+
+def get_cifar10(
+    batchsize=128,
+    data_root=None,
+    num_workers=2,
+    pin_memory=False,
+    val_size=0,
+    seed=42
+):
+    import os
+    import torch
+    from torch.utils.data import Subset
+
+    if data_root is None:
+        data_root = os.environ.get(
+            "CIFAR10_ROOT",
+            "/kaggle/input/datasets/niranjanguptakv/"
+            "cs6886-assignment2-source/"
+            "CS6886-Sys_for_dl-Assignment3-main/data"
+        )
+
+    mean = [n / 255.0 for n in [129.3, 124.1, 112.4]]
+    std = [n / 255.0 for n in [68.2, 65.4, 70.4]]
+
+    train_transform = transforms.Compose([
+        transforms.RandomCrop(32, padding=4),
+        transforms.RandomHorizontalFlip(),
+        CIFAR10Policy(),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=mean, std=std),
+        Cutout(n_holes=1, length=16)
+    ])
+
+    eval_transform = transforms.Compose([
+        transforms.ToTensor(),
+        transforms.Normalize(mean=mean, std=std)
+    ])
+
+    train_data = torchvision.datasets.CIFAR10(
+        root=data_root,
+        train=True,
+        transform=train_transform,
+        download=False
+    )
+
+    test_data = torchvision.datasets.CIFAR10(
+        root=data_root,
+        train=False,
+        transform=eval_transform,
+        download=False
+    )
+
+    if not 0 <= val_size < len(train_data):
+        raise ValueError("Invalid validation size")
+
+    generator = torch.Generator().manual_seed(seed)
+
+    if val_size > 0:
+
+        val_data = torchvision.datasets.CIFAR10(
+            root=data_root,
+            train=True,
+            transform=eval_transform,
+            download=False
+        )
+
+        indices = torch.randperm(
+            len(train_data),
+            generator=generator
+        ).tolist()
+
+        val_indices = indices[:val_size]
+        train_indices = indices[val_size:]
+
+        train_data = Subset(train_data, train_indices)
+        val_data = Subset(val_data, val_indices)
+
+    loader_options = {
+        "batch_size": batchsize,
+        "num_workers": num_workers,
+        "pin_memory": pin_memory
+    }
+
+    train_loader = DataLoader(
+        train_data,
+        shuffle=True,
+        generator=torch.Generator().manual_seed(seed),
+        **loader_options
+    )
+
+    test_loader = DataLoader(
+        test_data,
+        shuffle=False,
+        **loader_options
+    )
+
+    if val_size > 0:
+
+        val_loader = DataLoader(
+            val_data,
+            shuffle=False,
+            **loader_options
+        )
+
+        return train_loader, val_loader, test_loader
+
+    return train_loader, test_loader
