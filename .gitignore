@@ -8,3 +8,6 @@ checkpoints/
 *.zip
 wandb/
 .env
+results/
+.netrc
+artifacts/
