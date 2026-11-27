@@ -21,15 +21,17 @@ class CompressedMobileNetV2(nn.Module):
         self,
         model,
         activation_bits=8,
-        activation_overrides=None
+        activation_overrides=None,
+        activation_mode="tensor",
+        activation_mode_overrides=None
     ):
         super().__init__()
 
-        supported_bits = (2, 4, 8, 32)
+        supported_bits = (2, 3, 4, 5, 6, 7, 8, 32)
 
         if activation_bits not in supported_bits:
             raise ValueError(
-                "Supported activation bits: 2, 4, 8, 32"
+                "Supported activation bits: 2, 3, 4, 5, 6, 7, 8, 32"
             )
 
         self.model = model
@@ -46,6 +48,30 @@ class CompressedMobileNetV2(nn.Module):
         }
 
         valid_names.add("pool")
+
+        supported_modes = ("tensor", "channel")
+
+        if activation_mode not in supported_modes:
+            raise ValueError("Invalid activation mode")
+
+        self.activation_mode = activation_mode
+
+        self.activation_mode_overrides = dict(
+            activation_mode_overrides or {}
+        )
+
+        for name, mode in self.activation_mode_overrides.items():
+
+            if name not in valid_names:
+                raise ValueError(
+                    f"Unknown activation boundary: {name}"
+                )
+
+            if mode not in supported_modes:
+                raise ValueError(
+                    f"Invalid activation mode: {mode}"
+                )
+
 
         for name, bits in self.activation_overrides.items():
 
@@ -71,6 +97,11 @@ class CompressedMobileNetV2(nn.Module):
             self.activation_bits
         )
 
+        mode = self.activation_mode_overrides.get(
+            name,
+            self.activation_mode
+        )
+
         original_bytes = tensor_bytes(x)
 
         if bits == 32:
@@ -82,7 +113,11 @@ class CompressedMobileNetV2(nn.Module):
 
         else:
 
-            stored = compress_activation(x, bits)
+            stored = compress_activation(
+                x,
+                bits,
+                mode=mode
+            )
 
             packed_bytes = tensor_bytes(
                 stored["packed"]
@@ -99,6 +134,7 @@ class CompressedMobileNetV2(nn.Module):
         self.activation_records.append({
             "layer": name,
             "bits": bits,
+            "mode": mode if bits != 32 else "fp32",
             "shape": tuple(x.shape),
             "original_bytes": original_bytes,
             "packed_bytes": packed_bytes,

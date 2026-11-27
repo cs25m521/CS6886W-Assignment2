@@ -18,10 +18,10 @@ def compress_model_weights(
 ):
     """Replace Conv2d and Linear layers with packed layers."""
 
-    supported_bits = (2, 4, 8, 32)
+    supported_bits = (2, 3, 4, 5, 6, 7, 8, 32)
 
     if weight_bits not in supported_bits:
-        raise ValueError("Supported bits: 2, 4, 8, 32")
+        raise ValueError("Supported bits: 2, 3, 4, 5, 6, 7, 8, 32")
 
     layer_bits = dict(layer_bits or {})
 

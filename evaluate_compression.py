@@ -24,19 +24,30 @@ def parse_args():
     parser.add_argument(
         "--weight-bits",
         type=int,
-        choices=[2, 4, 8, 32],
+        choices=[2, 3, 4, 5, 6, 7, 8, 32],
         default=8
     )
 
     parser.add_argument(
         "--activation-bits",
         type=int,
-        choices=[2, 4, 8, 32],
+        choices=[2, 3, 4, 5, 6, 7, 8, 32],
         default=8
     )
 
     parser.add_argument("--weight-overrides", default="{}")
     parser.add_argument("--activation-overrides", default="{}")
+
+    parser.add_argument(
+        "--activation-mode",
+        choices=["tensor", "channel"],
+        default="tensor"
+    )
+
+    parser.add_argument(
+        "--activation-mode-overrides",
+        default="{}"
+    )
 
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--num-workers", type=int, default=2)
@@ -259,11 +270,37 @@ def main():
         args.activation_overrides
     )
 
+    activation_mode_overrides = json.loads(
+        args.activation_mode_overrides
+    )
+
+    if not isinstance(activation_mode_overrides, dict):
+        raise ValueError(
+            "Activation mode overrides must be a JSON object"
+        )
+
     smoke_test = args.max_batches is not None
 
     run_name = args.run_name or (
         f"W{args.weight_bits}_A{args.activation_bits}"
     )
+
+    if args.run_name is None:
+
+        if args.activation_mode == "channel":
+            run_name += "_PC"
+
+        if activation_mode_overrides:
+            import hashlib
+
+            mode_hash = hashlib.sha256(
+                json.dumps(
+                    activation_mode_overrides,
+                    sort_keys=True
+                ).encode()
+            ).hexdigest()[:10]
+
+            run_name += f"_M{mode_hash}"
 
     if smoke_test:
         run_name = f"smoke_{run_name}"
@@ -280,6 +317,8 @@ def main():
     print("Checkpoint:", args.checkpoint)
     print("Weight bits:", args.weight_bits)
     print("Activation bits:", args.activation_bits)
+    print("Activation mode:", args.activation_mode)
+    print("Activation mode overrides:", activation_mode_overrides)
     print("Evaluation split:", args.split)
     print("Smoke test:", smoke_test)
 
@@ -324,7 +363,9 @@ def main():
     model = CompressedMobileNetV2(
         model,
         activation_bits=args.activation_bits,
-        activation_overrides=activation_overrides
+        activation_overrides=activation_overrides,
+        activation_mode=args.activation_mode,
+        activation_mode_overrides=activation_mode_overrides
     ).to(device)
 
     config = {
@@ -337,6 +378,7 @@ def main():
         "weight_overrides": weight_overrides,
 
         "activation_overrides": activation_overrides,
+        "activation_mode_overrides": activation_mode_overrides,
 
         "device_used": str(device),
 
@@ -385,6 +427,11 @@ def main():
             "weight_bits": args.weight_bits,
 
             "activation_bits": args.activation_bits,
+
+            "activation_mode": args.activation_mode,
+
+            "activation_mode_overrides":
+                activation_mode_overrides,
 
             "split": args.split,
 
