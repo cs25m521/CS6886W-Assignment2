@@ -1,0 +1,98 @@
+{
+  "TEST_W32_A32": {
+    "Category": "Uniform precision",
+    "Validation configuration": "W32_A32"
+  },
+  "TEST_W8_A8": {
+    "Category": "Uniform precision",
+    "Validation configuration": "W8_A8"
+  },
+  "TEST_W8_A4": {
+    "Category": "Uniform precision",
+    "Validation configuration": "W8_A4"
+  },
+  "TEST_W4_A8": {
+    "Category": "Uniform precision",
+    "Validation configuration": "W4_A8"
+  },
+  "TEST_W4_A4": {
+    "Category": "Uniform precision",
+    "Validation configuration": "W4_A4"
+  },
+  "TEST_W8_A2": {
+    "Category": "Uniform precision",
+    "Validation configuration": "W8_A2"
+  },
+  "TEST_W2_A8": {
+    "Category": "Uniform precision",
+    "Validation configuration": "W2_A8"
+  },
+  "TEST_W4_A2": {
+    "Category": "Uniform precision",
+    "Validation configuration": "W4_A2"
+  },
+  "TEST_W2_A4": {
+    "Category": "Uniform precision",
+    "Validation configuration": "W2_A4"
+  },
+  "TEST_W2_A2": {
+    "Category": "Uniform precision",
+    "Validation configuration": "W2_A2"
+  },
+  "TEST_BA_HIGH_ACC_LATE_A3": {
+    "Category": "Highest mixed accuracy",
+    "Validation configuration": "BA_HIGH_ACC_LATE_A3"
+  },
+  "TEST_IW_D2_DOWN_01": {
+    "Category": "High accuracy weight compression",
+    "Validation configuration": "IW_D2_DOWN_01"
+  },
+  "TEST_CW_D2_01": {
+    "Category": "Weight refinement",
+    "Validation configuration": "CW_D2_01"
+  },
+  "TEST_FJ_D2_02": {
+    "Category": "High accuracy joint compression",
+    "Validation configuration": "FJ_D2_02"
+  },
+  "TEST_FJ_CW_01": {
+    "Category": "Balanced recommended model",
+    "Validation configuration": "FJ_CW_01"
+  },
+  "TEST_BA_HIGH_COMP_F3_A5": {
+    "Category": "High model compression",
+    "Validation configuration": "BA_HIGH_COMP_F3_A5"
+  },
+  "TEST_FJ_D3_01": {
+    "Category": "Maximum model compression",
+    "Validation configuration": "FJ_D3_01"
+  },
+  "TEST_FJ_CW_12": {
+    "Category": "Balanced activation compression",
+    "Validation configuration": "FJ_CW_12"
+  },
+  "TEST_FJ_D2_10": {
+    "Category": "High activation compression",
+    "Validation configuration": "FJ_D2_10"
+  },
+  "TEST_FJ_CW_08": {
+    "Category": "Aggressive joint compression",
+    "Validation configuration": "FJ_CW_08"
+  },
+  "TEST_BA_HIGH_COMP_UNIFORM_A5": {
+    "Category": "Uniform A5 mixed weights",
+    "Validation configuration": "BA_HIGH_COMP_UNIFORM_A5"
+  },
+  "TEST_FJ_D3_10": {
+    "Category": "Aggressive model and activation compression",
+    "Validation configuration": "FJ_D3_10"
+  },
+  "TEST_FP32_A5_PC": {
+    "Category": "Activation-only compression",
+    "Validation configuration": "FP32_A5_PC"
+  },
+  "TEST_FP32_A4_PC": {
+    "Category": "Activation-only compression",
+    "Validation configuration": "FP32_A4_PC"
+  }
+}

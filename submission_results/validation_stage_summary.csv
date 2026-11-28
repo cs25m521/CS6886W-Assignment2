@@ -1,0 +1,19 @@
+Stage,Saved result files
+activation_sensitivity,40
+boundary_activation_optimization,48
+combined_intermediate_weights,24
+combined_weights,6
+compression_gpu,10
+exhaustive_weights,241
+extended_activation_sensitivity,80
+extended_activation_uniform,25
+final_joint_optimization,36
+intermediate_weight_precision,46
+joint_optimization,49
+pairwise_activation,124
+quadruple_activation,40
+remaining_weight_sensitivity,26
+triple_activation,60
+weight_reduction,8
+weight_refinement,36
+weight_sensitivity,5

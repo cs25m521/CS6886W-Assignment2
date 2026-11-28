@@ -1,0 +1,2 @@
+best_val_accuracy,test_accuracy,test_loss,test_samples,model_size_mb,model_size_mib
+92.86,92.18,0.31271806173324584,10000,9.083592,8.662788391113281

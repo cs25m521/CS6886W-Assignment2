@@ -123,8 +123,13 @@ Baseline parameter count: 2,236,682.
 Baseline parameter and buffer storage:
 9,083,592 bytes (9.083592 MB).
 
-The final training configuration and measured accuracy
-will be recorded after the actual training run.
+Final measured baseline results:
+
+- Best validation accuracy: 92.86% (epoch 192)
+- Test top-1 accuracy: 92.18%
+- Test loss: 0.312718
+- Test samples: 10,000
+- Training epochs: 200
 
 ## 5. Compression Methodology
 
@@ -133,7 +138,7 @@ will be recorded after the actual training run.
 Weights of convolution and linear layers are compressed
 using custom per-output-channel affine quantization.
 
-Supported bit widths: 2, 4, 8 and 32.
+Supported bit widths: 2, 3, 4, 5, 6, 7, 8 and 32.
 
 For each output channel:
 
@@ -152,6 +157,7 @@ The quantized integers are packed into uint8 tensors:
 
 - 2-bit: four values per byte
 - 4-bit: two values per byte
+- 3, 5, 6 and 7-bit: contiguous bit-stream packing
 - 8-bit: one value per byte
 - 32-bit: uncompressed FP32 representation
 
@@ -163,8 +169,16 @@ and linear operations during inference.
 
 ### Activation Compression
 
-Dynamic per-tensor affine quantization is applied to
-feature-block outputs and the pooled classifier input.
+Dynamic per-tensor or per-channel affine quantization
+is applied to feature-block outputs and the pooled
+classifier input.
+
+Per-channel activation quantization uses channel-wise
+minimum values and scaling factors, reducing errors
+caused by differences in channel dynamic ranges.
+
+Activation precisions from 2 to 8 bits are supported,
+along with uncompressed FP32 (32 bits).
 
 There are 20 activation compression boundaries:
 
@@ -201,7 +215,9 @@ Weight quantization metadata consists of two FP32
 values per output channel.
 
 Activation quantization metadata consists of two FP32
-values per compressed tensor.
+values per compressed tensor in per-tensor mode, or
+two FP32 values per channel in per-channel mode.
+Per-channel mode includes one additional metadata byte.
 
 Structural metadata includes:
 
@@ -461,3 +477,183 @@ the assignment-provided reference repository.
 ## 15. Repository
 
 https://github.com/cs25m521/CS6886W-Assignment2
+
+
+## 16. Final Experimental Results
+
+The compression search evaluated 904 validation experiments,
+representing 902 distinct configuration signatures.
+
+A total of 24 configurations were evaluated on the full
+10,000-image CIFAR-10 test set after validation-based selection.
+
+| Configuration | Accuracy (%) | Model size (MB) | Model ratio | Weight ratio | Activation ratio |
+|---|---:|---:|---:|---:|---:|
+| TEST_W32_A32 | 92.18 | 9.083592 | 1.0000 | 1.0000 | 1.0000 |
+| TEST_W8_A8 | 92.11 | 2.613810 | 3.4752 | 3.7643 | 3.9998 |
+| TEST_W4_A8 | 90.03 | 1.512530 | 6.0056 | 7.1097 | 3.9998 |
+| TEST_IW_D2_DOWN_01 | 90.70 | 1.153394 | 7.8755 | 10.0112 | 4.5555 |
+| TEST_FJ_CW_01 | 90.33 | 1.133674 | 8.0125 | 10.2406 | 5.2391 |
+| TEST_FJ_D3_10 | 90.26 | 1.116010 | 8.1393 | 10.4553 | 6.4106 |
+| TEST_W2_A2 | 9.99 | 0.961890 | 9.4435 | 12.7956 | 15.9960 |
+
+
+### Selected Balanced Configuration
+
+FJ_CW_01 was selected using validation results before
+final test evaluation.
+
+- Validation accuracy: 92.30%
+- Test accuracy: 90.33%
+- Accuracy drop: 1.85 percentage points
+- Estimated model size: 1.133674 MB
+- Model compression ratio: 8.0125x
+- Weight compression ratio: 10.2406x
+- Activation compression ratio: 5.2391x
+
+FJ_D3_10 provides a stronger compression trade-off,
+with 90.26% test accuracy, 8.1393x model compression
+and 6.4106x activation compression.
+
+### Maximum Observed Compression
+
+Across the evaluated final configurations:
+
+- Maximum model compression ratio: 9.4435x
+- Maximum weight compression ratio: 12.7956x
+- Maximum activation compression ratio: 15.9960x
+
+These maximum ratios involve substantial accuracy degradation
+and are not recommended as balanced operating points.
+
+### Actual GPU Memory Measurements
+
+Twelve GPU memory experiments were performed on a Tesla T4,
+using six configurations at batch sizes 1 and 128.
+
+For the selected FJ_CW_01 configuration:
+
+| Metric | FP32 | Compressed |
+|---|---:|---:|
+| Persistent GPU model memory (MB) | 9.1648 | 1.2411 |
+| Peak allocated GPU memory, batch 1 (MB) | 12.7821 | 6.1737 |
+| Peak allocated GPU memory, batch 128 (MB) | 119.7896 | 111.8659 |
+
+The measured persistent GPU memory compression is 7.3845x.
+Peak allocated memory compression is 2.0704x at batch size 1
+and 1.0708x at batch size 128.
+
+Measurements use PyTorch CUDA allocator statistics,
+not device-wide VRAM consumption.
+
+Temporary FP32 reconstruction and operator workspaces
+limit peak memory savings. The implementation prioritizes
+packed storage rather than accelerated low-bit computation.
+
+GPU experiments were conducted using:
+
+- Python 3.13.16
+- PyTorch 2.11.0+cu130
+- Torchvision 0.26.0+cu130
+- NVIDIA Tesla T4 GPUs
+- Random seed 42
+
+Final CPU restoration and correctness testing used
+Python 3.13.18 and PyTorch 2.11.0+cpu.
+
+
+
+## 17. Reproducing the Final Results
+
+### Recover the trained baseline checkpoint
+
+The trained checkpoint and complete experimental results
+are available in the W&B artifact:
+
+ncs25m521-iitm/CS6886W-Assignment2/mobilenetv2-complete-assignment-backup:v0
+
+Authenticate using wandb login before downloading.
+
+    python -c "import wandb; wandb.Api().artifact('ncs25m521-iitm/CS6886W-Assignment2/mobilenetv2-complete-assignment-backup:v0').download(root='artifacts/restored')"
+
+    mkdir -p artifacts/baseline_gpu
+
+    cp artifacts/restored/checkpoint/best.pth artifacts/baseline_gpu/best.pth
+
+Expected checkpoint SHA-256:
+
+    3e75aef9456a3ea8c00eb2f3d96b450188e22035075846364915b3884da8ccca
+
+Alternatively, train the baseline using Section 8 and copy
+the resulting best checkpoint to the same location.
+
+### Reproduce all 24 final test configurations
+
+Prepare CIFAR-10 in the data directory as described
+in Section 3.
+
+    bash submission_results/reproduce_final_results.sh
+
+The script contains the exact weight precisions,
+activation precisions, quantization modes, layer overrides,
+seed and batch size for every final test configuration.
+
+The original uniform experiment runner remains available
+for the ten uniform configurations.
+
+### Saved Experimental Results
+
+The submission_results directory contains:
+
+- Baseline training history and final metrics.
+- All validation experiment summaries.
+- All 24 final test results.
+- Exact selected compression configurations.
+- Validation and test Pareto frontiers.
+- GPU memory measurements.
+- Final analysis figures.
+- Reproduction commands.
+
+The complete original experiment outputs are retained
+in the W&B backup artifact.
+
+### GPU Memory Measurement Procedure
+
+The baseline and compressed models were constructed on CPU,
+loaded with the same trained checkpoint, and transferred
+individually to a Tesla T4 GPU.
+
+Six configurations were evaluated using batch sizes 1 and 128.
+
+For each measurement:
+
+1. Release the previous model and clear the CUDA cache.
+2. Record initial allocated GPU memory.
+3. Transfer the model to GPU and measure persistent storage.
+4. Generate synthetic inputs using seed 42.
+5. Perform two warm-up forward passes.
+6. Reset peak CUDA memory statistics.
+7. Perform three synchronized inference measurements.
+8. Record peak allocated memory and mean inference latency.
+
+Initial allocated memory was subtracted from persistent
+and peak allocated memory measurements.
+
+The configurations were measured sequentially within
+the same process, not isolated subprocesses.
+
+The measurements characterize inference memory usage,
+not classification accuracy.
+
+### Reproducibility Limitations
+
+The saved reproduction script covers all 24 final test
+configurations. The complete exploratory validation search
+is documented through its saved configuration records.
+
+GPU allocator measurements may vary with hardware,
+software versions and runtime conditions.
+
+The original trained checkpoint is recommended for
+reproducing the reported compression accuracy results.
+
